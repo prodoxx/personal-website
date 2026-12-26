@@ -1,0 +1,262 @@
+---
+title: "No, your AI coding agent isn't done just because it says so"
+date: "2026-12-26"
+description: "AI coding agents need a clear definition of done. Here's how I use acceptance criteria, automated tests, AI code review, and browser testing to verify their work."
+image: "../../assets/posts/ai-agent-definition-of-done/ai-agent-definition-of-done-cover.png"
+imageAlt: "Checklist for verifying AI coding agent work with three requirements met and one still missing proof"
+draft: true
+---
+
+import Callout from "../../components/Callout.astro";
+
+One thing I keep thinking about as I work with AI coding agents is how we decide when their work is actually finished.
+An agent can generate the code, run a few checks, and give us a convincing explanation of what it built.
+But that doesn't necessarily mean the feature does everything we expected.
+
+For example, we might ask an agent to build a todo app.
+A few minutes later, we have a screen where we can add tasks and mark them as complete.
+Everything looks reasonable until we refresh the page and discover that none of the tasks were saved.
+
+We probably expected that behavior to be part of the app, but we never discussed it.
+The agent made an assumption, and we only found out about it after the work was supposedly done.
+
+I don't think the answer is to expect everyone to write a perfect prompt.
+However, I do believe we need a clearer agreement about what "done" means and a consistent way to verify that the agent has met it.
+
+<Callout>I believe an AI agent's work should be considered complete when the agreed requirements have been verified and we can review the results.</Callout>
+
+This is the approach I've been working toward with AI agent workflows.
+It combines acceptance criteria, automated testing, independent review, and browser testing, with explicit rules around when a feature can be marked complete.
+
+## Why AI Coding Agents Can Stop Too Early
+
+In my experience, incomplete work usually starts with one of three problems.
+The request is too broad, some important details are missing, or the agent doesn't check the implementation thoroughly enough.
+
+A request like "build me a todo app" leaves a lot of decisions open.
+Even a more detailed request might describe the main behavior without explaining what should happen after a refresh, when a link expires, or when someone submits the same form twice.
+The agent has to make assumptions about those details, and it doesn't always tell us what it decided.
+
+There are also cases where the requirements are clear, but the agent only checks the path where everything goes as expected.
+The feature appears to work, the basic checks pass, and the agent considers the task finished.
+
+Better prompts can help us communicate what we want.
+But I think verification needs to be part of the workflow itself, especially when we expect agents to work with less supervision.
+
+## Agreeing on a Definition of Done Before Building
+
+A useful starting point is to have the agent write acceptance criteria before it begins implementation.
+The term sounds formal, but the idea is straightforward.
+We want a checklist describing what must be true when the feature is finished.
+
+I don't think the person requesting the feature should have to write all of this themselves.
+The agent can inspect the project, identify the decisions it would otherwise have to guess, and ask about them.
+It can then turn those answers into a checklist for us to review.
+
+![A vague AI prompt compared with an agreed acceptance criteria checklist for a todo app](../../assets/posts/ai-agent-definition-of-done/vague-ai-prompt-vs-acceptance-criteria-checklist.png)
+
+For example, a request to add a password reset feature could include these requirements.
+
+1. A user can request a reset link by email.
+2. The link expires after one hour.
+3. The link only works once.
+4. The user sees a clear message when a link is no longer valid.
+
+This makes it easier to notice missing behavior and discuss decisions before the agent has built the feature.
+If an hour is too long or the error message needs to explain how to request another link, we can address that during planning.
+
+The acceptance criteria describe what this particular feature needs to do.
+The definition of done also includes the checks we require before accepting the work, such as passing tests, code review, and verification in the browser.
+Together, they give us a clearer agreement about what completion means.
+
+## Keeping Requirements Connected to the Implementation
+
+In my [post about AI code review and stacked pull requests](/posts/ai-code-review-stacked-pull-requests/), I discussed the benefits of breaking features into smaller, focused changes.
+I think that structure is useful for coding agents, but we still need to make sure the smaller tasks cover the full feature.
+
+Using the password reset example, we might create one task for sending the email, another for link expiration, and a third for the error message.
+Each task has a clear purpose, but none of them covers making the link work only once.
+
+![Password reset acceptance criteria mapped to AI agent tasks, with no task covering the requirement that a link only works once](../../assets/posts/ai-agent-definition-of-done/acceptance-criteria-coverage-for-ai-agent-tasks.png)
+
+Every assigned task could be completed and every existing test could pass while that requirement remains unimplemented.
+This is why I give each acceptance criterion a number and have every task list the criteria it covers.
+Before implementation starts, we can compare the two lists and check whether anything is missing.
+
+I particularly like this kind of check because it doesn't need a model to make a judgment call.
+Code can identify an uncovered requirement and prevent the plan from moving forward until it's addressed.
+Automated tests won't necessarily catch the same gap if nobody thought to write a test for the missing behavior.
+
+## Making Acceptance Criteria Easier to Test
+
+Clear requirements also make it easier to decide what to test.
+For behavior that matters, I find it useful to describe a specific situation, the action a user takes, and the result we expect.
+
+For the requirement that a password reset link only works once, that could look like this.
+
+* **Given** a user who has already used their password reset link
+* **When** they open that same link again
+* **Then** they see a message that the link is no longer valid, and their password doesn't change
+
+This approach comes from [behavior driven development](https://cucumber.io/docs/bdd/).
+It gives everyone involved a concrete example to discuss, and an agent can follow the same steps when checking the app.
+
+We can also use the example to guide automated testing.
+A unit test might check whether a link has expired, while an integration test checks what happens when a link is used and then submitted again.
+These tests cover different parts of the behavior, so the choice depends on what we're trying to verify.
+
+For important behavior, I sometimes use [test driven development](https://martinfowler.com/bliki/TestDrivenDevelopment.html), or TDD.
+The agent writes a test first, confirms that it fails because the behavior is missing, and then implements the change.
+If the test already passes, we need to understand whether the behavior exists or the test isn't checking what we intended.
+
+Of course, not every change needs a new test.
+A small wording change may only need the relevant existing checks and a review of the result.
+The goal is to have useful evidence that the change works, with checks appropriate to what changed.
+
+## Why I Want an Independent AI Reviewer
+
+I believe the agent that writes the code shouldn't be the only one deciding whether it meets the requirements.
+In my workflow, tests run separately, and another model reviews the evidence against the acceptance criteria.
+
+For part of this process, I use [Jev](https://langfuse.com/docs/evaluation/evaluation-methods/jev-as-a-judge), a decision model.
+For each requirement, I ask it to choose whether the requirement is met, not met, or unclear.
+This keeps the review focused on a specific question and gives us an explicit result to work with.
+
+I think having "unclear" as an option is particularly useful.
+Sometimes the available evidence simply isn't enough to make a decision, and I'd prefer to know that we need another check.
+
+The model also provides a confidence score, which we can use to decide which answers need further review.
+For example, if we set the threshold at 90%, an answer of "met" with a score of 60% remains unresolved.
+However, a high score isn't a guarantee that the answer is correct.
+A model can be confident and wrong, so the score still needs to be considered alongside tests and other evidence.
+
+When the review identifies a problem in the code, I ask for the relevant lines and an explanation of how they break the requirement.
+A separate check confirms that the quoted code actually exists.
+This helps catch invented references, although we still need to assess the explanation, and missing behavior may require investigation beyond a single line of code.
+
+I also prefer the reviewer to come from a different model provider.
+I want another perspective on the implementation, even though that doesn't guarantee the models will catch each other's mistakes.
+My next step is to have GPT models through [Codex](https://openai.com/codex/) do more of the reviewing and verification.
+In my experience, they're willing to question an implementation and continue asking for evidence when an answer isn't convincing.
+
+That can sometimes be frustrating during implementation, but I think it's a useful quality in a reviewer.
+
+## Checking How the Feature Actually Works in a Browser
+
+Another part of verification that I think deserves attention is having someone actually use the feature.
+Code review and automated tests are valuable, but they don't tell us everything about the experience of using the app.
+
+For this, we use two agents with different responsibilities.
+The first acts as the driver, opening the browser and working through the feature as a user would.
+The second acts as the observer, watching the screen and checking what happens against the acceptance criteria.
+
+![Two AI agents testing an app together, with a driver using the browser and an observer checking requirements and recording evidence](../../assets/posts/ai-agent-definition-of-done/ai-agent-driver-and-observer-testing.png)
+
+The observer doesn't control the browser.
+It records the results, saves screenshots, and suggests other actions worth trying, such as clicking a button twice or going back before completing a form.
+This gives us someone focused on evaluating the behavior while the driver concentrates on using the feature.
+
+Screenshots help document visible results, but some requirements still need other evidence, such as automated test results.
+The observer also records bugs outside the original checklist so we can review them and decide what needs to be fixed.
+
+## Matching the Verification to the Risk
+
+I don't think every task should go through the same amount of verification.
+Fixing a typo and changing how people reset their passwords have different consequences if something goes wrong.
+
+Before implementation starts, I assign each task a verification level.
+
+* **Fast** is for small changes with limited impact.
+  These go through the basic checks relevant to the change.
+* **Standard** is for most features.
+  These also receive independent code review and a review against the acceptance criteria.
+* **Deep** is for changes where a failure could have serious consequences or affect other parts of the system.
+  These require the full set of checks, including testing the user workflow.
+
+The requirements for each level are written down in a small file in the project.
+This keeps the process consistent and means we decide which checks matter before the agent starts working.
+It also avoids leaving that decision until the end, when we're more likely to accept whatever has already been checked.
+
+## Keeping a Record of What Was Verified
+
+For this process to be useful, we need to be able to review the results.
+Each check should record what was tested, which version of the code was checked, and what happened.
+For the password reset feature, a simplified record might look like this.
+
+| Requirement | How we checked | Result |
+|---|---|---|
+| 1. Request a link by email | Automated test and AI review | Met |
+| 2. Link expires after one hour | Automated test and AI review | Met |
+| 3. Link only works once | No check recorded | **Missing evidence** |
+| 4. Clear message for an invalid link | Browser observation and screenshot | Met |
+
+Three requirements have been verified, but the feature stays in progress because the third still has no evidence.
+We can see exactly what needs attention without relying on the agent's summary of its work.
+
+<Callout>A clear record of the checks makes it easier to understand what we can rely on and what still needs verification.</Callout>
+
+Put together, the workflow connects the original requirements to implementation, automated tests, independent review, browser testing, and a final check of the evidence.
+
+![AI agent verification workflow from agreeing on acceptance criteria through implementation, automated tests, AI review, browser testing, and checking the evidence](../../assets/posts/ai-agent-definition-of-done/ai-agent-verification-workflow.png)
+
+## Where AI Judgment and Explicit Rules Fit Together
+
+One thing I find useful about this approach is that different parts of the process can be handled by different tools.
+We don't need a language model to make every decision.
+
+1. **Language models handle work that needs flexibility.**
+   They help clarify requirements, plan tasks, write code, explore the app, and investigate unexpected problems.
+
+2. **A decision model reviews specific questions.**
+   It chooses from a defined set of answers, such as met, not met, or unclear, and provides a confidence score we can use to request further review.
+
+3. **Code enforces explicit rules.**
+   It runs checks and tests, confirms that every requirement has a task, and checks that the required verification records are present and passing.
+
+![How language models, a decision model, and code share the work of verifying AI agent output](../../assets/posts/ai-agent-definition-of-done/llm-decision-model-and-deterministic-code.png)
+
+I personally prefer to start with whatever code can check reliably.
+If something needs judgment and has a clear set of possible answers, I use the decision model.
+Language models handle the broader reasoning and investigation.
+
+Once those checks are complete, code determines whether the recorded results meet the project's rules for completion.
+This allows agents to use their judgment throughout the work while keeping the final status tied to checks we agreed on beforehand.
+
+## A Practical Starting Point
+
+You don't need to build this entire workflow to start getting more useful results from an AI coding agent.
+I think a good first step is to make the acceptance criteria and verification results part of the conversation.
+For example, you could add the following to your next request.
+
+> Before you build anything, ask me about the decisions you would otherwise have to guess.
+> Write acceptance criteria based on my answers and wait for me to approve them.
+> When you finish, show how you checked each criterion and what happened.
+> Tell me which checks you couldn't complete and what remains uncertain.
+
+At this stage, the agent is still checking its own work, and nothing guarantees it will follow the instructions consistently.
+However, you now have an agreed checklist and specific results to review.
+That gives you a better basis for discussing the work than a general statement that the feature is finished.
+
+From there, you can add a rule the workflow enforces, such as requiring the relevant tests to pass before accepting a change.
+Independent review and browser testing can follow where they provide useful additional checks.
+
+## What This Process Can Still Miss
+
+Of course, none of this guarantees that a feature is correct.
+If we leave an important behavior out of the acceptance criteria, the implementation can pass every check and still fail to meet the user's needs.
+
+Models can also miss problems or agree with each other for the wrong reason.
+A confidence threshold won't catch an answer that's confident but incorrect, and browser testing only covers the situations we actually try.
+
+This is why I think these checks work best together, with humans still involved in reviewing the results.
+Automated tests verify specific behavior, model reviews help assess the implementation, and browser testing shows how the feature behaves during use.
+Each contributes something useful, but we still need to understand the limits of what was checked.
+
+The more work we delegate to AI agents, the more important it becomes to make those expectations clear.
+I want to trust the agents I work with, and I believe that trust should come from a process we can inspect and improve as we learn where it falls short.
+
+---
+
+Hey, I'm Reggie, and I build tools that add checks, reviews, and verification to AI agent workflows.
+Everything I've described here can be done manually, but I automate the repeatable parts so they happen consistently.
+I'll be sharing more of what I learn as I build and use these tools.
