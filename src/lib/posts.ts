@@ -1,8 +1,8 @@
 import { getCollection } from "astro:content";
 
-/** Published posts, newest first. */
+/** Published posts, newest first. Drafts show in `astro dev` only. */
 export async function getPublishedPosts() {
-  const posts = await getCollection("posts", ({ data }) => !data.draft);
+  const posts = await getCollection("posts", ({ data }) => import.meta.env.DEV || !data.draft);
   return posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
 
